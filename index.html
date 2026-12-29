@@ -39,7 +39,7 @@ dialog::backdrop{background:#000a}dialog[open]{animation:rise .35s}
 <div id="list"></div>
 </main>
 <dialog id="auth"><form id="af"><h2>Вход и регистрация</h2>
-<label>Почта<input id="em" type="email" required></label><label>Пароль (от 6 символов)<input id="pw" type="password" minlength="6" required></label>
+<label>Юзернейм (a–z, 0–9, _; от 3 до 20)<input id="em" required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none" autocomplete="username"></label><label>Пароль (от 6 символов)<input id="pw" type="password" minlength="6" required></label>
 <div class="row"><button name="in">Войти</button><button name="up">Зарегистрироваться</button><button type="button" class="q close">Закрыть</button></div><p role="alert"></p></form></dialog>
 <dialog id="prof"><form id="pf"><h2>Мой аккаунт</h2>
 <label>Ник<input id="pn" required maxlength="40"></label>
@@ -119,7 +119,7 @@ function render(){
 }
 function account(){
   if(!user)return $('auth').showModal();
-  $('pn').value=me?.nick||'';$('pu').value=me?.username||'';$('pb').value=me?.bio||'';$('pc').value=me?.contact||'';$('pa').value='';fail($('pf'));$('prof').showModal();
+  $('pn').value=me?.nick||'';$('pu').value=me?.username||user.email.split('@')[0];$('pu').readOnly=true;$('pb').value=me?.bio||'';$('pc').value=me?.contact||'';$('pa').value='';fail($('pf'));$('prof').showModal();
 }
 async function upload(bucket,file,ext,type){
   const path=user.id+'/'+crypto.randomUUID()+ext;
@@ -131,9 +131,19 @@ function submit(form,fn){form.onsubmit=async e=>{
   try{await fn(e);fail(form);form.closest('dialog').close();await load()}catch(x){fail(form,x)}
   bs.forEach(b=>b.disabled=false)}}
 submit($('af'),async e=>{
-  const c={email:$('em').value,password:$('pw').value};
-  const d=ok(e.submitter?.name==='up'?await sb.auth.signUp(c):await sb.auth.signInWithPassword(c));
-  if(!d.session)throw new Error('Подтвердите почту, затем войдите.');
+  const name=$('em').value.trim().toLowerCase();
+  const c={email:name+'@parisc0.github.io',password:$('pw').value};
+  const up=e.submitter?.name==='up';
+  const r=up?await sb.auth.signUp(c):await sb.auth.signInWithPassword(c);
+  if(r.error){
+    if(/already registered/i.test(r.error.message))throw new Error('Этот юзернейм занят.');
+    if(/invalid login/i.test(r.error.message))throw new Error('Неверный юзернейм или пароль.');
+    throw r.error;
+  }
+  if(!r.data.session)throw new Error('В Supabase нужно выключить Confirm email.');
+  const id=r.data.user.id;
+  const found=ok(await sb.from('profiles').select('id').eq('id',id));
+  if(!found.length)ok(await sb.from('profiles').insert({id,nick:name,username:name}));
 });
 submit($('pf'),async()=>{
   const c=$('pc').value.trim(),f=$('pa').files[0];
