@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Parisco</title>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#101116;color:#eceef2;font:17px/1.55 "Golos Text",system-ui,sans-serif}
+header{position:relative;overflow:hidden;background:linear-gradient(120deg,#1c2a80,#4c1d8a,#83194d,#1c2a80);background-size:300% 100%;animation:flow 14s linear infinite;padding:64px 20px 40px}
+header:after{content:"";position:absolute;width:220px;height:220px;border-radius:50%;border:28px solid #ffffff20;right:8%;top:-60px;animation:float 7s ease-in-out infinite alternate}
+h1{max-width:960px;margin:0 auto;font-size:clamp(3.2rem,15vw,7rem);font-weight:800;letter-spacing:-.05em;line-height:1}
+#me{position:absolute;top:14px;right:14px;z-index:2;background:#101116cc}
+main{max-width:960px;margin:auto;padding:24px 20px 64px}
+button,input,textarea{font:inherit;color:inherit}
+button{background:#8c9dff;color:#101116;border:0;border-radius:99px;padding:9px 18px;cursor:pointer;transition:transform .15s}
+button:hover{transform:translateY(-2px)}button:active{transform:scale(.95)}button:disabled{opacity:.5}
+button.q,nav button{background:none;color:#eceef2;border:1px solid #2a2d37}
+nav button.on{background:#eceef2;color:#101116}
+nav,.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;align-items:center}
+input,textarea{display:block;width:100%;margin-top:4px;padding:10px;background:#101116;border:1px solid #2a2d37;border-radius:8px}
+input[type=checkbox]{display:inline;width:auto;margin-right:8px}
+label{display:block;margin-bottom:12px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px;margin-top:20px}
+article{border:1px solid #2a2d37;border-radius:14px;overflow:hidden;overflow-wrap:anywhere;animation:rise .6s backwards;transition:transform .25s,border-color .25s}
+article:hover{transform:translateY(-6px);border-color:#8c9dff}
+.cover{aspect-ratio:16/10;display:grid;place-items:center;font-size:4rem;font-weight:800;background:#2b2f6b}
+.cover img{width:100%;height:100%;object-fit:cover}.body{padding:16px}h2{margin:0;font-size:1.4rem}p{color:#9aa0ab;white-space:pre-wrap}
+.ava{width:32px;height:32px;border-radius:50%;object-fit:cover}
+dialog{background:#171920;color:#eceef2;border:1px solid #2a2d37;border-radius:14px;width:min(440px,92vw);padding:24px}
+dialog::backdrop{background:#000a}dialog[open]{animation:rise .35s}
+[hidden]{display:none!important}
+@keyframes flow{to{background-position:150% 0}}@keyframes float{to{transform:translate(-40px,30px)}}@keyframes rise{from{opacity:0;transform:translateY(30px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><button id="me">Войти</button><h1>Parisco</h1></header>
+<main>
+<nav><button id="mine">Проекты Parisco</button><button id="community">Сообщество</button></nav>
+<input id="q" type="search" placeholder="Поиск" aria-label="Поиск">
+<p><button id="add">Добавить проект</button></p>
+<p id="msg" role="status">Загрузка…</p>
+<div id="list"></div>
+</main>
+<dialog id="auth"><form id="af"><h2>Вход и регистрация</h2>
+<label>Почта<input id="em" type="email" required></label><label>Пароль (от 6 символов)<input id="pw" type="password" minlength="6" required></label>
+<div class="row"><button name="in">Войти</button><button name="up">Зарегистрироваться</button><button type="button" class="q close">Закрыть</button></div><p role="alert"></p></form></dialog>
+<dialog id="prof"><form id="pf"><h2>Мой аккаунт</h2>
+<label>Ник<input id="pn" required maxlength="40"></label>
+<label>Юзернейм (a–z, 0–9, _)<input id="pu" required pattern="[a-z0-9_]{3,20}" autocapitalize="none"></label>
+<label>О себе<textarea id="pb" maxlength="300"></textarea></label>
+<label>Telegram (@имя) или ссылка на мессенджер<input id="pc"></label>
+<label>Фото, до 5 МБ<input id="pa" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+<div class="row"><button>Сохранить</button><button type="button" class="q close">Закрыть</button><button type="button" class="q" id="out">Выйти</button></div><p role="alert"></p></form></dialog>
+<dialog id="new"><form id="nf"><h2>Новый проект</h2>
+<label>Название<input id="t" required maxlength="100"></label>
+<label>Описание<textarea id="d" rows="4" required maxlength="2000"></textarea></label>
+<label>Картинка (необязательно)<input id="c" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+<label>ZIP-файл, до 50 МБ<input id="z" type="file" accept=".zip" required></label>
+<label><input id="pd" type="checkbox">Платный (скачать можно после договорённости)</label>
+<div class="row"><button>Опубликовать</button><button type="button" class="q close">Закрыть</button></div><p role="alert"></p></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://zbmwtryslxpcctrdlvla.supabase.co','sb_publishable_r-yxpVN85sFY5Wybddsn-A_S9FwHeJa');
+const $=i=>document.getElementById(i);
+let tab='mine',user=null,me=null,owner=false,items=[],people={},bought=new Set();
+function el(tag,text,parent,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent?.append(e);return e}
+const ok=r=>{if(r.error)throw r.error;return r.data};
+const img=p=>sb.storage.from('images').getPublicUrl(p).data.publicUrl;
+const contact=c=>/^@\w+$/.test(c)?'https://t.me/'+c.slice(1):/^https:\/\//.test(c)?c:'';
+const fail=(f,e)=>f.querySelector('[role=alert]').textContent=e?(e.code==='23505'?'Этот юзернейм занят.':e.message):'';
+async function load(){
+  try{
+    user=ok(await sb.auth.getSession()).session?.user||null;
+    items=ok(await sb.from('projects').select('*').order('created',{ascending:false}));
+    people=Object.fromEntries(ok(await sb.from('profiles').select('*')).map(p=>[p.id,p]));
+    me=user?people[user.id]||null:null;
+    owner=user?ok(await sb.rpc('is_owner')):false;
+    bought=new Set(user?ok(await sb.from('purchases').select('project').eq('buyer',user.id)).map(x=>x.project):[]);
+    render();
+  }catch(e){$('msg').textContent='Ошибка загрузки: '+e.message}
+}
+function render(){
+  for(const k of ['mine','community'])$(k).className=k===tab?'on':'';
+  $('me').textContent=me?'@'+me.username:user?'Создать аккаунт':'Войти';
+  $('add').hidden=tab==='mine'&&!owner;
+  const q=$('q').value.toLowerCase();
+  const list=items.filter(p=>p.section===tab&&(p.title+p.description+(people[p.author]?.username||'')).toLowerCase().includes(q));
+  $('msg').textContent=list.length?'':q?'Ничего не найдено.':'Здесь пока нет проектов.';
+  $('list').replaceChildren();
+  for(const p of list){
+    const a=el('article','',$('list')),c=el('div','',a,'cover'),b=el('div','',a,'body'),u=people[p.author];
+    if(p.cover){const i=el('img','',c);i.src=img(p.cover);i.alt=''}else c.textContent=[...p.title][0];
+    el('h2',p.title,b);
+    const w=el('div','',b,'row');
+    if(u?.avatar){const i=el('img','',w,'ava');i.src=img(u.avatar);i.alt=''}
+    el('span',u?u.nick+' @'+u.username:'',w);
+    if(u?.bio)el('p',u.bio,b);
+    el('p',p.description,b);
+    el('p',p.paid?'Платный':'Бесплатный',b);
+    const r=el('div','',b,'row'),mineP=user?.id===p.author;
+    const btn=(text,fn,cls)=>{const x=el('button',text,r,cls);x.onclick=async()=>{x.disabled=true;try{await fn(x)}catch(e){alert(e.message)}x.disabled=false}};
+    if(p.zip){
+      if(!p.paid||mineP||owner||bought.has(p.id))btn('Скачать ZIP',async()=>{
+        location.href=ok(await sb.storage.from('zips').createSignedUrl(p.zip,60,{download:p.title+'.zip'})).signedUrl});
+      else btn('Связаться для покупки',async()=>{
+        if(!user)return alert('Сначала войдите и создайте аккаунт: продавцу нужен ваш юзернейм.');
+        const href=contact(u?.contact||'');if(href)location.href=href});
+    }
+    if(p.paid&&mineP)btn('Выдать доступ',async()=>{
+      const name=prompt('Юзернейм покупателя');if(!name)return;
+      const who=Object.values(people).find(x=>x.username===name.trim().replace(/^@/,'').toLowerCase());
+      if(!who)return alert('Такого юзернейма нет.');
+      const {error}=await sb.from('purchases').upsert({project:p.id,buyer:who.id},{ignoreDuplicates:true});
+      if(error)throw error;alert('Доступ выдан @'+who.username)},'q');
+    if(mineP||owner)btn('Удалить',async()=>{
+      if(!confirm('Удалить проект?'))return;
+      ok(await sb.from('projects').delete().eq('id',p.id));
+      if(p.zip)await sb.storage.from('zips').remove([p.zip]);
+      if(p.cover)await sb.storage.from('images').remove([p.cover]);
+      await load()},'q');
+  }
+}
+function account(){
+  if(!user)return $('auth').showModal();
+  $('pn').value=me?.nick||'';$('pu').value=me?.username||'';$('pb').value=me?.bio||'';$('pc').value=me?.contact||'';$('pa').value='';fail($('pf'));$('prof').showModal();
+}
+async function upload(bucket,file,ext,type){
+  const path=user.id+'/'+crypto.randomUUID()+ext;
+  ok(await sb.storage.from(bucket).upload(path,file,{contentType:type}));return path;
+}
+function submit(form,fn){form.onsubmit=async e=>{
+  e.preventDefault();const bs=form.querySelectorAll('button');bs.forEach(b=>b.disabled=true);
+  form.querySelector('[role=alert]').textContent='Подождите…';
+  try{await fn(e);fail(form);form.closest('dialog').close();await load()}catch(x){fail(form,x)}
+  bs.forEach(b=>b.disabled=false)}}
+submit($('af'),async e=>{
+  const c={email:$('em').value,password:$('pw').value};
+  const d=ok(e.submitter?.name==='up'?await sb.auth.signUp(c):await sb.auth.signInWithPassword(c));
+  if(!d.session)throw new Error('Подтвердите почту, затем войдите.');
+});
+submit($('pf'),async()=>{
+  const c=$('pc').value.trim(),f=$('pa').files[0];
+  if(c&&!contact(c))throw new Error('Контакт: @имя в Telegram или ссылка https://');
+  const row={id:user.id,nick:$('pn').value.trim(),username:$('pu').value,bio:$('pb').value.trim(),contact:c,avatar:f?await upload('images',f,'',f.type):me?.avatar||null};
+  ok(await sb.from('profiles').upsert(row));
+});
+submit($('nf'),async()=>{
+  const title=$('t').value.trim(),description=$('d').value.trim(),z=$('z').files[0],c=$('c').files[0],paid=$('pd').checked;
+  if(!title||!description)throw new Error('Заполните название и описание.');
+  if(!/\.zip$/i.test(z.name))throw new Error('Нужен файл .zip');
+  if(z.size>52428800)throw new Error('ZIP больше 50 МБ.');
+  if(paid&&!me.contact)throw new Error('Сначала укажите контакт в своём аккаунте.');
+  if(paid&&items.filter(p=>p.author===user.id&&p.paid).length>=10)throw new Error('Лимит: 10 платных проектов.');
+  let zip,cover=null;
+  try{
+    zip=await upload('zips',z,'.zip','application/zip');
+    if(c)cover=await upload('images',c,'',c.type);
+    ok(await sb.from('projects').insert({section:tab,title,description,zip,cover,paid}));
+    $('nf').reset();
+  }catch(e){if(zip)await sb.storage.from('zips').remove([zip]);if(cover)await sb.storage.from('images').remove([cover]);throw e}
+});
+for(const k of ['mine','community'])$(k).onclick=()=>{tab=k;render()};
+$('q').oninput=render;$('me').onclick=account;
+$('add').onclick=()=>{if(!me)return account();fail($('nf'));$('new').showModal()};
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('out').onclick=async()=>{await sb.auth.signOut();$('prof').close();load()};
+load();
+</script></body></html>
